@@ -1,0 +1,744 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>バーコード商品管理アプリ</title>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/quagga/0.12.1/quagga.min.js"></script>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            padding: 10px;
+        }
+        
+        .container {
+            max-width: 600px;
+            margin: 0 auto;
+            background: white;
+            border-radius: 20px;
+            box-shadow: 0 20px 40px rgba(0,0,0,0.1);
+            overflow: hidden;
+        }
+        
+        .header {
+            background: linear-gradient(45deg, #667eea, #764ba2);
+            color: white;
+            padding: 20px;
+            text-align: center;
+        }
+        
+        .header h1 {
+            font-size: 24px;
+            margin-bottom: 10px;
+        }
+        
+        .total-display {
+            background: rgba(255,255,255,0.2);
+            padding: 15px;
+            border-radius: 10px;
+            margin-top: 10px;
+        }
+        
+        .total-amount {
+            font-size: 28px;
+            font-weight: bold;
+        }
+        
+        .scanner-section {
+            padding: 20px;
+        }
+        
+        .scanner-container {
+            position: relative;
+            width: 100%;
+            height: 250px;
+            background: #f5f5f5;
+            border-radius: 15px;
+            overflow: hidden;
+            margin-bottom: 20px;
+        }
+        
+        #camera-preview {
+            width: 100%;
+            height: 100%;
+            object-fit: cover;
+        }
+        
+        .scanner-overlay {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            width: 80%;
+            height: 60px;
+            border: 3px solid #667eea;
+            border-radius: 10px;
+            background: rgba(102, 126, 234, 0.1);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            color: #667eea;
+            font-weight: bold;
+        }
+        
+        .control-buttons {
+            display: flex;
+            gap: 10px;
+            margin-bottom: 20px;
+        }
+        
+        .btn {
+            flex: 1;
+            padding: 15px;
+            border: none;
+            border-radius: 12px;
+            font-size: 16px;
+            font-weight: bold;
+            cursor: pointer;
+            transition: all 0.3s ease;
+        }
+        
+        .btn-primary {
+            background: linear-gradient(45deg, #667eea, #764ba2);
+            color: white;
+        }
+        
+        .btn-primary:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 5px 15px rgba(102, 126, 234, 0.4);
+        }
+        
+        .btn-secondary {
+            background: #e9ecef;
+            color: #495057;
+        }
+        
+        .btn-secondary:hover {
+            background: #dee2e6;
+        }
+        
+        .manual-input {
+            background: #f8f9fa;
+            padding: 20px;
+            border-radius: 15px;
+            margin-bottom: 20px;
+        }
+        
+        .input-group {
+            display: flex;
+            gap: 10px;
+            margin-bottom: 15px;
+        }
+        
+        .input-group input {
+            flex: 1;
+            padding: 12px;
+            border: 2px solid #e9ecef;
+            border-radius: 8px;
+            font-size: 16px;
+        }
+        
+        .input-group input:focus {
+            outline: none;
+            border-color: #667eea;
+        }
+        
+        .items-list {
+            background: white;
+            margin: 20px 0;
+        }
+        
+        .item {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 15px;
+            border-bottom: 1px solid #e9ecef;
+            animation: slideIn 0.3s ease;
+        }
+        
+        .item:last-child {
+            border-bottom: none;
+        }
+        
+        .item-info {
+            flex: 1;
+        }
+        
+        .item-name {
+            font-weight: bold;
+            color: #333;
+            margin-bottom: 5px;
+        }
+        
+        .item-barcode {
+            font-size: 12px;
+            color: #666;
+        }
+        
+        .item-price {
+            font-weight: bold;
+            color: #667eea;
+            font-size: 18px;
+        }
+        
+        .delete-btn {
+            background: #dc3545;
+            color: white;
+            border: none;
+            padding: 8px 12px;
+            border-radius: 6px;
+            cursor: pointer;
+            margin-left: 10px;
+        }
+        
+        .delete-btn:hover {
+            background: #c82333;
+        }
+        
+        .status {
+            text-align: center;
+            padding: 15px;
+            margin: 10px 0;
+            border-radius: 8px;
+            font-weight: bold;
+            animation: statusFade 0.3s ease-in;
+        }
+        
+        .status.success {
+            background: #d4edda;
+            color: #155724;
+            border: 1px solid #c3e6cb;
+        }
+        
+        .status.error {
+            background: #f8d7da;
+            color: #721c24;
+            border: 1px solid #f5c6cb;
+        }
+        
+        .status.warning {
+            background: #fff3cd;
+            color: #856404;
+            border: 1px solid #ffeaa7;
+        }
+        
+        .permission-guide {
+            background: #f3e5f5;
+            color: #7b1fa2;
+            border: 1px solid #ce93d8;
+            padding: 15px;
+            border-radius: 10px;
+            margin: 15px 0;
+            font-size: 14px;
+        }
+        
+        .permission-guide h4 {
+            margin: 0 0 10px 0;
+            font-size: 16px;
+        }
+        
+        .permission-guide ul {
+            margin: 10px 0 0 20px;
+        }
+        
+        .btn-retry {
+            background: linear-gradient(45deg, #ff9800, #f57c00);
+            color: white;
+            margin-top: 10px;
+        }
+        
+        .btn-retry:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 5px 15px rgba(255, 152, 0, 0.4);
+        }
+        
+        @keyframes statusFade {
+            from { opacity: 0; transform: translateY(-10px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+        
+        @keyframes slideIn {
+            from { transform: translateX(-100%); opacity: 0; }
+            to { transform: translateX(0); opacity: 1; }
+        }
+        
+        .empty-state {
+            text-align: center;
+            padding: 40px;
+            color: #666;
+        }
+        
+        .empty-state-icon {
+            font-size: 48px;
+            margin-bottom: 15px;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="header">
+            <h1>📱 バーコード商品管理</h1>
+            <div class="total-display">
+                <div>合計金額</div>
+                <div class="total-amount">¥<span id="total-amount">0</span></div>
+            </div>
+        </div>
+        
+        <div class="scanner-section">
+            <div class="scanner-container">
+                <video id="camera-preview" autoplay muted playsinline></video>
+                <div class="scanner-overlay">
+                    バーコードをここにかざしてください
+                </div>
+            </div>
+            
+            <div class="control-buttons">
+                <button class="btn btn-primary" id="start-scan">📷 スキャン開始</button>
+                <button class="btn btn-secondary" id="stop-scan">⏹️ 停止</button>
+            </div>
+            
+            <div class="manual-input">
+                <h3 style="margin-bottom: 15px;">🖊️ 手動入力</h3>
+                <div class="input-group">
+                    <input type="text" id="manual-barcode" placeholder="バーコード番号">
+                    <input type="text" id="manual-name" placeholder="商品名">
+                    <input type="number" id="manual-price" placeholder="価格" min="0" step="0.01">
+                </div>
+                <button class="btn btn-primary" id="add-manual">➕ 追加</button>
+            </div>
+            
+            <div id="status"></div>
+            
+            <div class="items-list">
+                <h3 style="padding: 15px; margin: 0;">🛒 商品リスト</h3>
+                <div id="items-container">
+                    <div class="empty-state">
+                        <div class="empty-state-icon">🛍️</div>
+                        <div>商品を追加してください</div>
+                    </div>
+                </div>
+            </div>
+            
+            <button class="btn btn-secondary" id="clear-all" style="width: 100%; margin-top: 20px;">
+                🗑️ すべてクリア
+            </button>
+        </div>
+    </div>
+
+    <script>
+        class BarcodeShoppingApp {
+            constructor() {
+                this.items = [];
+                this.totalAmount = 0;
+                this.isScanning = false;
+                this.initializeElements();
+                this.bindEvents();
+                this.updateDisplay();
+                
+                this.productDatabase = {
+                    '4901480001234': { name: 'サンプル商品A', price: 150 },
+                    '4901480005678': { name: 'サンプル商品B', price: 300 },
+                    '1234567890123': { name: 'テスト商品', price: 100 },
+                    '9876543210987': { name: 'デモ商品', price: 250 }
+                };
+            }
+            
+            initializeElements() {
+                this.elements = {
+                    startScanBtn: document.getElementById('start-scan'),
+                    stopScanBtn: document.getElementById('stop-scan'),
+                    addManualBtn: document.getElementById('add-manual'),
+                    clearAllBtn: document.getElementById('clear-all'),
+                    cameraPreview: document.getElementById('camera-preview'),
+                    manualBarcode: document.getElementById('manual-barcode'),
+                    manualName: document.getElementById('manual-name'),
+                    manualPrice: document.getElementById('manual-price'),
+                    itemsContainer: document.getElementById('items-container'),
+                    totalAmount: document.getElementById('total-amount'),
+                    status: document.getElementById('status')
+                };
+            }
+            
+            bindEvents() {
+                this.elements.startScanBtn.addEventListener('click', () => this.startScanning());
+                this.elements.stopScanBtn.addEventListener('click', () => this.stopScanning());
+                this.elements.addManualBtn.addEventListener('click', () => this.addManualItem());
+                this.elements.clearAllBtn.addEventListener('click', () => this.clearAll());
+                
+                [this.elements.manualBarcode, this.elements.manualName, this.elements.manualPrice]
+                    .forEach(input => {
+                        input.addEventListener('keypress', (e) => {
+                            if (e.key === 'Enter') this.addManualItem();
+                        });
+                    });
+                
+                window.addEventListener('beforeunload', () => {
+                    this.stopScanning();
+                });
+                
+                document.addEventListener('visibilitychange', () => {
+                    if (document.hidden && this.isScanning) {
+                        this.stopScanning();
+                    }
+                });
+                
+                this.checkCameraPermission();
+            }
+            
+            async startScanning() {
+                try {
+                    this.showStatus('カメラを起動中...', 'success');
+                    
+                    if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+                        throw new Error('お使いのブラウザはカメラAPIに対応していません');
+                    }
+                    
+                    if (location.protocol !== 'https:' && location.hostname !== 'localhost' && location.hostname !== '127.0.0.1') {
+                        this.showStatus('カメラアクセスにはHTTPS接続が必要です', 'error');
+                        return;
+                    }
+                    
+                    let stream = null;
+                    const constraints = [
+                        {
+                            video: {
+                                facingMode: { ideal: 'environment' },
+                                width: { ideal: 640, min: 320 },
+                                height: { ideal: 480, min: 240 }
+                            }
+                        },
+                        {
+                            video: {
+                                facingMode: 'environment'
+                            }
+                        },
+                        {
+                            video: {
+                                width: { ideal: 640, min: 320 },
+                                height: { ideal: 480, min: 240 }
+                            }
+                        },
+                        {
+                            video: true
+                        }
+                    ];
+                    
+                    for (const constraint of constraints) {
+                        try {
+                            stream = await navigator.mediaDevices.getUserMedia(constraint);
+                            console.log('カメラアクセス成功:', constraint);
+                            break;
+                        } catch (e) {
+                            console.log('制約での試行失敗:', constraint, e.message);
+                            continue;
+                        }
+                    }
+                    
+                    if (!stream) {
+                        throw new Error('カメラにアクセスできませんでした');
+                    }
+                    
+                    this.elements.cameraPreview.srcObject = stream;
+                    this.isScanning = true;
+                    
+                    await new Promise((resolve, reject) => {
+                        this.elements.cameraPreview.onloadedmetadata = resolve;
+                        this.elements.cameraPreview.onerror = reject;
+                        setTimeout(() => reject(new Error('カメラの読み込みがタイムアウトしました')), 10000);
+                    });
+                    
+                    const videoTrack = stream.getVideoTracks()[0];
+                    const settings = videoTrack.getSettings();
+                    
+                    Quagga.init({
+                        inputStream: {
+                            name: "Live",
+                            type: "LiveStream",
+                            target: this.elements.cameraPreview.parentElement,
+                            constraints: {
+                                width: settings.width || 640,
+                                height: settings.height || 480,
+                                facingMode: settings.facingMode || 'user'
+                            }
+                        },
+                        locator: {
+                            patchSize: "medium",
+                            halfSample: true
+                        },
+                        numOfWorkers: navigator.hardwareConcurrency > 2 ? 2 : 1,
+                        decoder: {
+                            readers: [
+                                "code_128_reader",
+                                "ean_reader", 
+                                "ean_8_reader",
+                                "code_39_reader",
+                                "codabar_reader"
+                            ]
+                        },
+                        locate: true,
+                        frequency: 10
+                    }, (err) => {
+                        if (err) {
+                            console.error('QuaggaJS初期化エラー:', err);
+                            this.showStatus(`スキャナーの初期化に失敗: ${err.message}`, 'error');
+                            this.stopScanning();
+                            return;
+                        }
+                        
+                        try {
+                            Quagga.start();
+                            this.showStatus('スキャン中... バーコードをカメラにかざしてください', 'success');
+                            
+                            const cameraInfo = `📷 ${settings.facingMode === 'environment' ? '背面' : 'フロント'}カメラ (${settings.width}x${settings.height})`;
+                            setTimeout(() => {
+                                if (this.isScanning) {
+                                    this.showStatus(`${cameraInfo} - バーコードをスキャン中...`, 'success');
+                                }
+                            }, 2000);
+                            
+                        } catch (startError) {
+                            console.error('Quagga開始エラー:', startError);
+                            this.showStatus('スキャナーの開始に失敗しました', 'error');
+                            this.stopScanning();
+                        }
+                    });
+                    
+                    let lastDetectedCode = '';
+                    let lastDetectionTime = 0;
+                    
+                    Quagga.onDetected((result) => {
+                        const code = result.codeResult.code;
+                        const now = Date.now();
+                        
+                        if (code === lastDetectedCode && now - lastDetectionTime < 2000) {
+                            return;
+                        }
+                        
+                        lastDetectedCode = code;
+                        lastDetectionTime = now;
+                        
+                        try {
+                            const audioContext = new (window.AudioContext || window.webkitAudioContext)();
+                            const oscillator = audioContext.createOscillator();
+                            oscillator.frequency.setValueAtTime(800, audioContext.currentTime);
+                            oscillator.connect(audioContext.destination);
+                            oscillator.start();
+                            oscillator.stop(audioContext.currentTime + 0.1);
+                        } catch (e) {
+                            // 音の再生に失敗しても無視
+                        }
+                        
+                        this.processBarcode(code);
+                        setTimeout(() => this.stopScanning(), 1000);
+                    });
+                    
+                } catch (error) {
+                    console.error('カメラアクセスエラー:', error);
+                    let errorMessage = 'カメラにアクセスできません。';
+                    
+                    if (error.name === 'NotAllowedError') {
+                        errorMessage += 'カメラの使用を許可してください。';
+                    } else if (error.name === 'NotFoundError') {
+                        errorMessage += 'カメラが見つかりません。';
+                    } else if (error.name === 'NotReadableError') {
+                        errorMessage += 'カメラが他のアプリで使用されている可能性があります。';
+                    } else if (error.name === 'OverconstrainedError') {
+                        errorMessage += 'カメラの設定に問題があります。';
+                    } else {
+                        errorMessage += error.message || '不明なエラーが発生しました。';
+                    }
+                    
+                    errorMessage += ' 手動入力をご利用ください。';
+                    this.showStatus(errorMessage, 'error');
+                    this.stopScanning();
+                }
+            }
+            
+            stopScanning() {
+                if (this.isScanning) {
+                    try {
+                        if (Quagga && typeof Quagga.stop === 'function') {
+                            Quagga.stop();
+                        }
+                        
+                        Quagga.offDetected();
+                        this.isScanning = false;
+                        
+                        const stream = this.elements.cameraPreview.srcObject;
+                        if (stream) {
+                            stream.getTracks().forEach(track => {
+                                track.stop();
+                                console.log('カメラトラック停止:', track.kind);
+                            });
+                            this.elements.cameraPreview.srcObject = null;
+                        }
+                        
+                        this.elements.cameraPreview.style.display = 'block';
+                        this.showStatus('スキャンを停止しました', 'success');
+                        
+                    } catch (error) {
+                        console.error('スキャン停止エラー:', error);
+                        this.showStatus('スキャンの停止中にエラーが発生しました', 'error');
+                    }
+                }
+            }
+            
+            processBarcode(barcode) {
+                this.showStatus(`バーコード検出: ${barcode}`, 'success');
+                
+                const product = this.productDatabase[barcode];
+                
+                if (product) {
+                    this.addItem(barcode, product.name, product.price);
+                    this.showStatus(`商品を追加しました: ${product.name}`, 'success');
+                } else {
+                    this.elements.manualBarcode.value = barcode;
+                    this.elements.manualName.focus();
+                    this.showStatus('商品情報が見つかりません。商品名と価格を入力してください。', 'error');
+                }
+            }
+            
+            addManualItem() {
+                const barcode = this.elements.manualBarcode.value.trim();
+                const name = this.elements.manualName.value.trim();
+                const price = parseFloat(this.elements.manualPrice.value);
+                
+                if (!name) {
+                    this.showStatus('商品名を入力してください', 'error');
+                    return;
+                }
+                
+                if (isNaN(price) || price < 0) {
+                    this.showStatus('正しい価格を入力してください', 'error');
+                    return;
+                }
+                
+                this.addItem(barcode || '手動入力', name, price);
+                this.clearManualInputs();
+                this.showStatus('商品を追加しました', 'success');
+            }
+            
+            addItem(barcode, name, price) {
+                const item = {
+                    id: Date.now() + Math.random(),
+                    barcode,
+                    name,
+                    price: Number(price)
+                };
+                
+                this.items.push(item);
+                this.updateDisplay();
+            }
+            
+            removeItem(itemId) {
+                this.items = this.items.filter(item => item.id !== itemId);
+                this.updateDisplay();
+                this.showStatus('商品を削除しました', 'success');
+            }
+            
+            clearAll() {
+                if (this.items.length === 0) return;
+                
+                if (confirm('すべての商品を削除しますか？')) {
+                    this.items = [];
+                    this.updateDisplay();
+                    this.showStatus('すべての商品を削除しました', 'success');
+                }
+            }
+            
+            clearManualInputs() {
+                this.elements.manualBarcode.value = '';
+                this.elements.manualName.value = '';
+                this.elements.manualPrice.value = '';
+            }
+            
+            updateDisplay() {
+                this.totalAmount = this.items.reduce((sum, item) => sum + item.price, 0);
+                this.elements.totalAmount.textContent = this.totalAmount.toLocaleString();
+                
+                if (this.items.length === 0) {
+                    this.elements.itemsContainer.innerHTML = `
+                        <div class="empty-state">
+                            <div class="empty-state-icon">🛍️</div>
+                            <div>商品を追加してください</div>
+                        </div>
+                    `;
+                } else {
+                    this.elements.itemsContainer.innerHTML = this.items.map(item => `
+                        <div class="item">
+                            <div class="item-info">
+                                <div class="item-name">${item.name}</div>
+                                <div class="item-barcode">📱 ${item.barcode}</div>
+                            </div>
+                            <div style="display: flex; align-items: center;">
+                                <div class="item-price">¥${item.price.toLocaleString()}</div>
+                                <button class="delete-btn" onclick="app.removeItem(${item.id})">🗑️</button>
+                            </div>
+                        </div>
+                    `).join('');
+                }
+            }
+            
+            showStatus(message, type = 'success') {
+                this.elements.status.innerHTML = `<div class="status ${type}">${message}</div>`;
+                const timeout = type === 'error' ? 8000 : 3000;
+                
+                setTimeout(() => {
+                    if (this.elements.status.innerHTML.includes(message)) {
+                        this.elements.status.innerHTML = '';
+                    }
+                }, timeout);
+            }
+            
+            async checkCameraPermission() {
+                if (!navigator.permissions) return;
+                
+                try {
+                    const result = await navigator.permissions.query({ name: 'camera' });
+                    
+                    if (result.state === 'denied') {
+                        this.showCameraPermissionGuide();
+                    }
+                    
+                    result.onchange = () => {
+                        if (result.state === 'granted') {
+                            this.elements.status.innerHTML = '';
+                        } else if (result.state === 'denied') {
+                            this.showCameraPermissionGuide();
+                        }
+                    };
+                } catch (e) {
+                    console.log('権限チェックに対応していません');
+                }
+            }
+            
+            showCameraPermissionGuide() {
+                const guide = `
+                    <div class="permission-guide">
+                        <h4>📷 カメラの使用許可が必要です</h4>
+                        <p>バーコードスキャンを使用するには、カメラへのアクセスを許可してください。</p>
+                        <ul>
+                            <li><strong>Chrome/Edge:</strong> URLバーのカメラアイコンをクリック</li>
+                            <li><strong>Safari:</strong> ブラウザ設定 > プライバシーとセキュリティ</li>
+                            <li><strong>Firefox:</strong> URLバーの盾マークをクリック</li>
+                        </ul>
+                        <button class="btn btn-retry" onclick="app.startScanning()">🔄 再試行</button>
+                    </div>
+                `;
+                this.elements.status.innerHTML = guide;
+            }
+        }
+        
+        const app = new BarcodeShoppingApp();
+    </script>
+</body>
+</html>
